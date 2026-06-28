@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>2048 Solver Bot</title>
+<style>
+body{margin:0;background:#faf8ef;color:#776e65;font:16px system-ui,sans-serif;display:grid;place-items:center;min-height:100vh}
+main{width:min(92vw,520px)}h1{font-size:54px;line-height:1;margin:0 0 8px}.top{display:flex;justify-content:space-between;gap:12px;align-items:end}.stats{display:flex;gap:8px;flex-wrap:wrap;justify-content:end}.box{background:#bbada0;color:white;border-radius:8px;padding:8px 12px;text-align:center;font-weight:700}.box small{display:block;color:#eee4da;font-size:11px;text-transform:uppercase}
+canvas{width:100%;aspect-ratio:1;border-radius:12px;margin:18px 0;display:block;background:#bbada0}
+.controls{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.controls>*{border:0;border-radius:8px;padding:10px;background:#8f7a66;color:white;font-weight:700}label{background:#eee4da!important;color:#776e65!important;display:grid;gap:3px;padding:7px 10px!important}input,select{accent-color:#8f7a66}p{margin:10px 0 0;line-height:1.35}
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <h1>2048</h1>
+    <div class="stats">
+      <div class="box"><small>Score</small><span id="score">0</span></div>
+      <div class="box"><small>Max</small><span id="maxTile">0</span></div>
+      <div class="box"><small>Moves</small><span id="moves">0</span></div>
+    </div>
+  </div>
+  <canvas id="board" width="520" height="520"></canvas>
+  <div class="controls">
+    <button id="toggle">Start Bot</button>
+    <button id="step">Step</button>
+    <button id="newGame">New Game</button>
+    <label>Speed <input id="speed" type="range" min="20" max="600" value="120"></label>
+    <label>Depth <select id="depth"><option>4</option><option selected>5</option><option>6</option></select></label>
+    <label>Spawn limit <select id="spawnLimit"><option>4</option><option>6</option><option selected>8</option><option>12</option></select></label>
+    <div class="box"><small>Status</small><span id="status">Ready</span></div>
+  </div>
+  <p>Watch the current strongest expectimax bot choose moves. You can also use arrow keys to play manually.</p>
+</main>
+<script>
+const N=4,S=520,G=14,C=(id)=>document.getElementById(id),ctx=C("board").getContext("2d");
+let board,score,moves,running=false,busy=false,last=0;
+const dirs=["up","right","down","left"],snakeWeights=[1<<16,1<<15,1<<14,1<<13,1<<12,1<<11,1<<10,1<<9,1<<8,1<<7,1<<6,1<<5,1<<4,1<<3,1<<2,1<<1],tileColors={0:"#cdc1b4",2:"#eee4da",4:"#ede0c8",8:"#f2b179",16:"#f59563",32:"#f67c5f",64:"#f65e3b",128:"#edcf72",256:"#edcc61",512:"#edc850",1024:"#edc53f",2048:"#edc22e",4096:"#3c3a32",8192:"#2f2d28"};
+const snakePaths=[
+  [0,1,2,3,7,6,5,4,8,9,10,11,15,14,13,12],
+  [3,2,1,0,4,5,6,7,11,10,9,8,12,13,14,15],
+  [12,13,14,15,11,10,9,8,4,5,6,7,3,2,1,0],
+  [15,14,13,12,8,9,10,11,7,6,5,4,0,1,2,3],
+  [0,4,8,12,13,9,5,1,2,6,10,14,15,11,7,3],
+  [12,8,4,0,1,5,9,13,14,10,6,2,3,7,11,15],
+  [3,7,11,15,14,10,6,2,1,5,9,13,12,8,4,0],
+  [15,11,7,3,2,6,10,14,13,9,5,1,0,4,8,12]
+];
+const clone=b=>b.slice(),key=b=>b.join(","),empty=b=>b.flatMap((v,i)=>v?[]:[i]),maxTile=b=>Math.max(...b);
+
+function reset(){board=Array(16).fill(0);score=moves=0;addTile();addTile();running=false;C("toggle").textContent="Start Bot";status("Ready");draw()}
+function addTile(b=board){let e=empty(b);if(e.length)b[e[Math.random()*e.length|0]]=Math.random()<.9?2:4}
+function line(vals){let a=vals.filter(Boolean),out=[],gain=0;for(let i=0;i<a.length;i++)if(a[i]===a[i+1]){out.push(a[i]*2);gain+=a[i++]*2}else out.push(a[i]);return {line:out.concat(Array(N-out.length).fill(0)),gain}}
+function move(b,dir){let nb=Array(16).fill(0),gain=0;
+  for(let i=0;i<N;i++){let idx=[0,1,2,3].map(j=>dir==="left"?i*N+j:dir==="right"?i*N+3-j:dir==="up"?j*N+i:(3-j)*N+i),r=line(idx.map(k=>b[k]));gain+=r.gain;idx.forEach((k,j)=>nb[k]=r.line[j])}
+  let changed=key(b)!==key(nb);return {board:nb,gain,changed}
+}
+function legal(b){return dirs.map(d=>[d,move(b,d)]).filter(x=>x[1].changed)}
+function play(dir,spawn=true){let r=move(board,dir);if(!r.changed)return false;board=r.board;score+=r.gain;moves++;if(spawn)addTile();status(gameOver()?"Game over":running?"Running":"Ready");draw();return true}
+function gameOver(b=board){return !legal(b).length}
+
+function exp(v){return v?Math.log2(v):0}
+function lineMono(vals){let inc=0,dec=0;for(let i=0;i<3;i++){let d=exp(vals[i])-exp(vals[i+1]);d>0?dec+=d:inc-=d}return -Math.min(inc,dec)}
+function snakeScore(b){let best=0;for(let path of snakePaths){let s=0;for(let i=0;i<16;i++)s+=(b[path[i]]||0)*snakeWeights[i];best=Math.max(best,s)}return best}
+function heuristic(b){let e=empty(b).length,m=maxTile(b),corner=[b[0],b[3],b[12],b[15]].includes(m)?1:0,smooth=0,mon=0,merges=0;
+  for(let i=0;i<16;i++){let a=exp(b[i]),r=i/4|0,c=i%4;if(!a)continue;if(c<3&&b[i+1]){smooth-=Math.abs(a-exp(b[i+1]));if(b[i]===b[i+1])merges++}if(r<3&&b[i+4]){smooth-=Math.abs(a-exp(b[i+4]));if(b[i]===b[i+4])merges++}}
+  for(let i=0;i<4;i++){mon+=lineMono([0,1,2,3].map(j=>b[i*4+j]))+lineMono([0,1,2,3].map(j=>b[j*4+i]))}
+  return e*1_000_000+smooth*100_000+mon*10_000+corner*20_000_000+merges*500_000+snakeScore(b)+exp(m)*100_000
+}
+function spawnOutcomes(b,limit){let cells=empty(b);if(limit&&cells.length>limit){cells.sort((a,c)=>spawnRisk(b,a)-spawnRisk(b,c));cells=cells.slice(0,limit)}let p=1/cells.length,out=[];for(let i of cells)for(let [tile,prob] of [[2,.9],[4,.1]]){let nb=clone(b);nb[i]=tile;out.push([nb,p*prob])}return out}
+function spawnRisk(b,i){let two=clone(b),four=clone(b);two[i]=2;four[i]=4;return heuristic(two)*.9+heuristic(four)*.1}
+function expectimax(b,depth,player,cache){let k=depth+"|"+player+"|"+key(b);if(cache.has(k))return cache.get(k);if(depth<=0||gameOver(b))return heuristic(b);
+  let v;if(player){let ms=legal(b);v=ms.length?Math.max(...ms.map(([,r])=>r.gain+expectimax(r.board,depth-1,false,cache))):heuristic(b)}
+  else{let outcomes=spawnOutcomes(b,+C("spawnLimit").value);if(!outcomes.length)return expectimax(b,depth-1,true,cache);v=outcomes.reduce((sum,[nb,p])=>sum+p*expectimax(nb,depth-1,true,cache),0)}
+  cache.set(k,v);return v
+}
+function bestMove(){let spaces=empty(board).length,base=+C("depth").value,depth=base+(spaces<=3?2:spaces<=6?1:0),cache=new Map(),best=null,bestVal=-Infinity;for(let [d,r] of legal(board)){let v=r.gain+expectimax(r.board,depth-1,false,cache);if(v>bestVal){bestVal=v;best=d}}return best}
+function botStep(){if(busy)return;if(gameOver()){running=false;C("toggle").textContent="Start Bot";return status("Game over")}busy=true;status("Thinking...");setTimeout(()=>{let d=bestMove();if(d)play(d);else status("Game over");busy=false},0)}
+
+function draw(){ctx.clearRect(0,0,S,S);let w=(S-G*5)/4;ctx.fillStyle="#bbada0";ctx.fillRect(0,0,S,S);
+  for(let i=0;i<16;i++){let x=G+(i%4)*(w+G),y=G+(i/4|0)*(w+G),v=board[i];ctx.fillStyle=tileColors[v]||"#3c3a32";round(x,y,w,w,8);ctx.fill();if(v){ctx.fillStyle=v<8?"#776e65":"#f9f6f2";ctx.font=`700 ${v<100?48:v<1000?42:34}px system-ui`;ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(v,x+w/2,y+w/2+2)}} 
+  C("score").textContent=score;C("maxTile").textContent=maxTile(board);C("moves").textContent=moves
+}
+function round(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
+function status(s){C("status").textContent=s}
+function loop(t){if(running&&!busy&&t-last>+C("speed").value){last=t;botStep()}requestAnimationFrame(loop)}
+
+C("toggle").onclick=()=>{running=!running;C("toggle").textContent=running?"Pause Bot":"Start Bot";status(running?"Running":"Paused")};
+C("step").onclick=()=>botStep();C("newGame").onclick=reset;
+addEventListener("keydown",e=>{let d={ArrowUp:"up",ArrowRight:"right",ArrowDown:"down",ArrowLeft:"left"}[e.key];if(d){e.preventDefault();running=false;C("toggle").textContent="Start Bot";play(d)}});
+reset();requestAnimationFrame(loop);
+</script>
+</body>
+</html>

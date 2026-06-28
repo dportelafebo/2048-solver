@@ -1,0 +1,41 @@
+{
+  "summaries": [
+    {
+      "average_max_tile": 2048.0,
+      "average_moves": 1880.6666666666667,
+      "average_score": 36084.0,
+      "best_board": [
+        4,
+        512,
+        1024,
+        2048,
+        64,
+        128,
+        256,
+        64,
+        32,
+        64,
+        32,
+        4,
+        2,
+        16,
+        4,
+        2
+      ],
+      "best_score": 36892,
+      "elapsed_seconds": 29.81551858270541,
+      "games": 3,
+      "max_tile_distribution": {
+        "2048": 3
+      },
+      "median_score": 36632,
+      "params": {
+        "depth": 3,
+        "spawn_limit": 8
+      },
+      "solver": "expectimax",
+      "stdev_score": 1181.5041261036713,
+      "worst_score": 34728
+    }
+  ]
+}

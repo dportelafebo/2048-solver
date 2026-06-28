@@ -1,0 +1,2 @@
+solver,seed,score,max_tile,moves,elapsed,board,params
+expectimax,3144522528379765656,19652,1024,1100,30.382352,1024 32 8 4 128 64 32 2 16 1024 8 4 32 16 4 2,"{""depth"": 4, ""spawn_limit"": 8}"

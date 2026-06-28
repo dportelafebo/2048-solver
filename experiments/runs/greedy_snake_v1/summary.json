@@ -1,0 +1,40 @@
+{
+  "summaries": [
+    {
+      "average_max_tile": 550.4,
+      "average_moves": 514.7,
+      "average_score": 7723.0,
+      "best_board": [
+        2,
+        4,
+        64,
+        1024,
+        8,
+        16,
+        128,
+        512,
+        4,
+        64,
+        256,
+        8,
+        2,
+        8,
+        64,
+        2
+      ],
+      "best_score": 16476,
+      "elapsed_seconds": 1.181337832706049,
+      "games": 20,
+      "max_tile_distribution": {
+        "256": 7,
+        "512": 8,
+        "1024": 5
+      },
+      "median_score": 7108.0,
+      "params": {},
+      "solver": "greedy",
+      "stdev_score": 4310.799339724412,
+      "worst_score": 2488
+    }
+  ]
+}
